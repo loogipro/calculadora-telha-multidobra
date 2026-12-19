@@ -1,0 +1,1562 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Calculadora de Telha Multidobra</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --azul:#04325A; --azul-2:#0A4A7E; --amarelo:#FFCC01; --laranja:#E16118;
+    --bg:#E9EFF5; --panel:#FFFFFF; --panel-2:#F2F6FA; --ink:#12293E; --muted:#56708A;
+    --line:#CBD9E6; --input-bg:#FFFFFF; --ok:#0E7A4D; --err:#B42318; --err-bg:#FEF3F2;
+    --shadow:0 10px 30px rgba(4,50,90,.10);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#061C30; --panel:#0B2C49; --panel-2:#0E3557; --ink:#EAF2F9; --muted:#A9C2D8;
+      --line:#1E4A6E; --input-bg:#08263F; --err:#FF9B8F; --err-bg:#3A1712;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+  h1,h2,h3{font-family:"Archivo",system-ui,sans-serif;margin:0}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+
+  /* ---------- intro ---------- */
+  .intro{background:var(--azul);color:#fff;border-radius:20px;padding:22px 22px 20px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+  .intro::after{content:"";position:absolute;right:-40px;top:-70px;width:280px;height:280px;border:34px solid rgba(255,204,1,.14);border-radius:50%}
+  .intro>*{position:relative;z-index:1}
+  .hero-result>*{position:relative;z-index:1}
+  .chevrons{display:flex;gap:4px;margin-bottom:12px}
+  .chevrons span{width:26px;height:10px;clip-path:polygon(0 0,100% 50%,0 100%,0 72%,58% 50%,0 28%)}
+  .chevrons .c1{background:var(--amarelo)} .chevrons .c2{background:var(--laranja)} .chevrons .c3{background:#fff;opacity:.55}
+  .intro h1{font-size:clamp(1.55rem,4.5vw,2.3rem);font-weight:800;letter-spacing:-.01em;line-height:1.12;max-width:22ch}
+  .intro p{margin:10px 0 0;color:#CFE1F0;max-width:62ch;line-height:1.55;font-size:.98rem;position:relative;z-index:1}
+  .intro p strong{color:var(--amarelo);font-weight:600}
+
+  /* ---------- presets ---------- */
+  .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+  [hidden]{display:none!important}
+  .preset{
+    appearance:none;text-align:left;cursor:pointer;min-height:44px;
+    background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:var(--radius);
+    padding:14px 16px;font:inherit;transition:border-color .15s,background .15s;
+  }
+  .preset:hover{border-color:var(--azul-2)}
+  .preset .pname{font-family:"Archivo",sans-serif;font-weight:800;font-size:1.15rem;display:flex;align-items:center;gap:8px}
+  .preset .pname .tag{font-size:.68rem;font-weight:700;letter-spacing:.06em;background:var(--amarelo);color:#3A2E00;border-radius:999px;padding:2px 8px}
+  .preset .pspec{display:block;margin-top:6px;color:var(--muted);font-size:.85rem;line-height:1.5}
+  .preset[aria-pressed="true"]{background:var(--azul);border-color:var(--azul);color:#fff;box-shadow:var(--shadow)}
+  .preset[aria-pressed="true"] .pspec{color:#CFE1F0}
+  .preset:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:minmax(320px,430px) 1fr;gap:16px;align-items:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+  .card h2{font-size:1.05rem;font-weight:700;display:flex;align-items:center;gap:10px}
+  .card h2 .num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:var(--azul);color:var(--amarelo);font-size:.85rem;font-weight:800;flex:none}
+  .card .sub{color:var(--muted);font-size:.87rem;margin:6px 0 0 36px;line-height:1.5}
+  .stack{display:grid;gap:16px}
+
+  /* ---------- form ---------- */
+  fieldset{border:0;margin:18px 0 0;padding:0}
+  legend{font-family:"Archivo",sans-serif;font-weight:700;font-size:.82rem;letter-spacing:.07em;text-transform:uppercase;color:var(--azul-2);padding:0}
+  @media (prefers-color-scheme: dark){legend{color:var(--amarelo)}}
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .field{display:grid;gap:5px}
+  .field.wide{grid-column:1/-1}
+  label{font-size:.88rem;font-weight:600;line-height:1.35}
+  .hint{font-size:.78rem;color:var(--muted);line-height:1.4}
+  .inputrow{display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:11px;overflow:hidden;background:var(--input-bg)}
+  .inputrow:focus-within{border-color:var(--azul-2);box-shadow:0 0 0 3px rgba(255,204,1,.45)}
+  .inputrow input{
+    flex:1;min-width:0;border:0;background:transparent;color:var(--ink);
+    font-family:"IBM Plex Mono",monospace;font-size:1.02rem;font-weight:600;
+    padding:11px 12px;min-height:46px;
+  }
+  .inputrow input:focus{outline:none}
+  .unit{display:flex;align-items:center;padding:0 12px;background:var(--panel-2);color:var(--muted);font-size:.82rem;font-weight:600;border-left:1px solid var(--line);white-space:nowrap}
+  .field.invalid .inputrow{border-color:var(--err)}
+  .error{display:none;font-size:.8rem;color:var(--err);line-height:1.4}
+  .field.invalid .error{display:block}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1.5px solid var(--line);border-radius:11px;overflow:hidden}
+  .seg button{
+    appearance:none;border:0;background:var(--input-bg);color:var(--muted);font:inherit;font-weight:600;
+    padding:12px 8px;min-height:46px;cursor:pointer;font-size:.92rem;
+  }
+  .seg button[aria-pressed="true"]{background:var(--azul);color:#fff}
+  .seg button + button{border-left:1px solid var(--line)}
+  .seg.seg3{grid-template-columns:repeat(3,1fr)}
+  .inputrow input:disabled{color:var(--azul-2);-webkit-text-fill-color:var(--azul-2);opacity:1}
+  .meia-note{margin:12px 0 0;color:var(--muted);font-size:.86rem;line-height:1.55}
+  .meia-note strong{color:var(--ink)}
+  .field.transpasse{background:rgba(225,97,24,.08);border:1.5px solid var(--laranja);border-radius:12px;padding:12px}
+  .field.transpasse label{color:var(--laranja);font-size:.95rem}
+  .field.transpasse .inputrow{border-color:var(--laranja)}
+  .field.transpasse .hint{color:var(--ink)}
+
+  /* ---------- drawing ---------- */
+  .drawing{background:#F7FAFC;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 14px 8px}
+  .drawing svg{display:block;width:100%;height:auto}
+  .drawing figcaption{color:#56708A;font-size:.8rem;padding:6px 4px 8px;line-height:1.45}
+  figure{margin:0}
+
+  /* ---------- results ---------- */
+  .hero-result{background:var(--azul);color:#fff;border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .hero-result::after{content:"";position:absolute;right:-30px;bottom:-90px;width:220px;height:220px;border:28px solid rgba(255,204,1,.15);border-radius:50%}
+  .hero-result .label{font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--amarelo)}
+  .hero-result .big{font-family:"Archivo",sans-serif;font-weight:800;font-size:clamp(2rem,6vw,2.9rem);line-height:1.1;margin-top:6px}
+  .hero-result .big small{font-size:1.05rem;font-weight:600;color:#CFE1F0}
+  .hero-result .alt{color:#CFE1F0;margin-top:4px;font-size:.95rem;position:relative;z-index:1}
+  .meia-destaque{background:var(--panel);border:2px solid var(--laranja);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+  .meia-destaque .label{font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--laranja)}
+  .meia-destaque .big{font-family:"Archivo",sans-serif;font-weight:800;font-size:clamp(2.2rem,7vw,3.2rem);line-height:1.05;margin-top:6px;color:var(--azul-2)}
+  @media (prefers-color-scheme: dark){.meia-destaque .big{color:var(--amarelo)}}
+  .meia-destaque .big small{font-size:1.1rem;font-weight:600;color:var(--muted)}
+  .meia-destaque .sub2{color:var(--muted);margin-top:4px;line-height:1.5}
+  .meia-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
+  .meia-stats>div{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .meia-stats .k{font-size:.74rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);line-height:1.35}
+  .meia-stats .val{font-family:"Archivo",sans-serif;font-weight:800;font-size:1.18rem;margin-top:5px;line-height:1.2}
+  .metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .metric{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+  .metric .mlabel{font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .metric .mvalue{font-family:"Archivo",sans-serif;font-weight:800;font-size:1.55rem;margin-top:6px;line-height:1.15}
+  .metric .mvalue small{font-size:.9rem;font-weight:600;color:var(--muted)}
+  .metric .mnote{color:var(--muted);font-size:.83rem;margin-top:5px;line-height:1.45}
+  .metric.accent{border-top:5px solid var(--laranja)}
+  .metric.accent2{border-top:5px solid var(--amarelo)}
+  .results-invalid{opacity:.45;pointer-events:none;filter:saturate(.4)}
+  .alert{display:none;background:var(--err-bg);border:1.5px solid var(--err);color:var(--err);border-radius:12px;padding:13px 16px;font-size:.92rem;line-height:1.5;font-weight:500}
+  .alert.show{display:block}
+
+  /* ---------- memory ---------- */
+  .memory{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:0}
+  .memory li{display:grid;grid-template-columns:1fr auto;gap:6px 16px;padding:11px 2px;border-bottom:1px dashed var(--line);align-items:baseline}
+  .memory li:last-child{border-bottom:0}
+  .memory .step{font-weight:600;font-size:.93rem}
+  .memory .formula{display:block;color:var(--muted);font-size:.84rem;margin-top:2px;line-height:1.5;word-break:break-word}
+  .memory .res{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:.98rem;white-space:nowrap;color:var(--azul-2)}
+  @media (prefers-color-scheme: dark){.memory .res{color:var(--amarelo)}}
+
+  /* ---------- actions ---------- */
+  .actions{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .btn{
+    appearance:none;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:.95rem;
+    border-radius:12px;padding:14px 12px;min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;
+    transition:transform .1s,opacity .15s;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--laranja);color:#fff}
+  .btn.secondary{background:var(--azul);color:#fff}
+  .btn.ghost{background:var(--panel);color:var(--azul-2);border:1.5px solid var(--line)}
+  @media (prefers-color-scheme: dark){.btn.ghost{color:var(--amarelo)}}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+
+  .notice{
+    margin-top:16px;border:1.5px solid var(--amarelo);background:rgba(255,204,1,.12);
+    border-radius:var(--radius);padding:16px 18px;line-height:1.6;font-size:.92rem;
+  }
+  .notice strong{font-family:"Archivo",sans-serif}
+  .notice ul{margin:8px 0 0;padding-left:20px}
+  .notice li{margin:4px 0}
+  .foot{color:var(--muted);font-size:.82rem;text-align:center;margin-top:18px;line-height:1.5}
+
+  .toast{
+    position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);background:var(--azul);color:#fff;font-weight:600;font-size:.92rem;
+    padding:13px 20px;border-radius:999px;box-shadow:0 12px 30px rgba(0,0,0,.3);opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;z-index:50;max-width:min(92vw,480px);text-align:center;line-height:1.4;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:860px){
+    .grid{grid-template-columns:1fr}
+    .presets{grid-template-columns:1fr 1fr}
+    .meia-stats{grid-template-columns:1fr}
+    .preset .pspec{margin-top:4px}
+    .actions{grid-template-columns:1fr}
+    .wrap{padding:14px 12px 34px}
+    .card{padding:17px 15px}
+  }
+  @media (max-width:430px){
+    .fields{grid-template-columns:1fr 1fr;gap:10px}
+    .metrics{grid-template-columns:1fr 1fr;gap:10px}
+    .metric .mvalue{font-size:1.3rem}
+    .memory li{grid-template-columns:1fr}
+    .memory .res{white-space:normal}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+  @media print{
+    body{background:#fff}
+    .wrap{max-width:none;padding:0}
+    .actions,.toast,.foot{display:none!important}
+    .intro,.hero-result,.preset[aria-pressed="true"],.seg button[aria-pressed="true"]{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .grid{grid-template-columns:1fr 1.2fr}
+    .card,.metric,.drawing{box-shadow:none}
+    .presets{grid-template-columns:repeat(4,1fr)}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <header class="intro">
+    <div class="chevrons" aria-hidden="true"><span class="c1"></span><span class="c2"></span><span class="c3"></span></div>
+    <h1>Calculadora de telha multidobra</h1>
+    <p>Peça de beiral em três trechos — <strong>vertical + curva + reto</strong>. Informe as medidas — ou use a <strong>meia tesoura (A, B e C)</strong> para descobrir o ângulo da curva sem precisar do raio — e receba o <strong>transpasse abaixo da tesoura</strong>, o comprimento desenvolvido da chapa, a quantidade de peças, a área, o peso estimado e a memória de cálculo para corte e orçamento.</p>
+  </header>
+
+  <div class="presets" role="group" aria-label="Modelo da peça">
+    <button type="button" class="preset" id="preset-tm1" aria-pressed="true">
+      <span class="pname">TM1 <span class="tag">MODELO</span></span>
+      <span class="pspec">Vertical total 2.340 mm · R 424,30 mm<br>Transpasse abaixo da tesoura 1.620 mm (A 720)</span>
+    </button>
+    <button type="button" class="preset" id="preset-tm2" aria-pressed="false">
+      <span class="pname">TM2 <span class="tag">MODELO</span></span>
+      <span class="pspec">Vertical total 1.800 mm · R 319,49 mm<br>Transpasse abaixo da tesoura 1.080 mm (A 720)</span>
+    </button>
+    <button type="button" class="preset" id="preset-meia" aria-pressed="false">
+      <span class="pname">Meia tesoura <span class="tag">ÂNGULO</span></span>
+      <span class="pspec">A 720 · B 1.710 · C 6.850 mm<br>Ângulo da curva + transpasse abaixo</span>
+    </button>
+    <button type="button" class="preset" id="preset-custom" aria-pressed="false">
+      <span class="pname">Personalizado</span>
+      <span class="pspec">Ajuste as medidas da peça<br>nos campos abaixo.</span>
+    </button>
+  </div>
+
+  <div class="grid">
+    <!-- ============ ENTRADAS ============ -->
+    <section class="card" aria-labelledby="h-entradas">
+      <h2 id="h-entradas"><span class="num">1</span> Medidas e dados</h2>
+      <p class="sub">Pode digitar com vírgula ou ponto. O resultado atualiza na hora.</p>
+
+      <form id="form" novalidate>
+        <fieldset id="fieldset-meia" hidden>
+          <legend>Meia tesoura — A, B e C</legend>
+          <p class="meia-note" style="margin-top:8px">Meça só a tesoura: <strong>A</strong> no beiral, <strong>B</strong> na cumeeira e <strong>C</strong> na horizontal. O ângulo da curva sai daí — você não precisa saber o raio na obra.</p>
+          <div class="fields">
+            <div class="field" data-field="alturaA">
+              <label for="in-a">A · Altura no beiral</label>
+              <div class="inputrow"><input id="in-a" inputmode="decimal" autocomplete="off" value="720"><span class="unit">mm</span></div>
+              <span class="hint">Altura da tesoura na extremidade.</span>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field" data-field="alturaB">
+              <label for="in-b">B · Altura na cumeeira</label>
+              <div class="inputrow"><input id="in-b" inputmode="decimal" autocomplete="off" value="1710"><span class="unit">mm</span></div>
+              <span class="hint">Altura da tesoura no meio (cumeeira).</span>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field wide" data-field="distanciaC">
+              <label for="in-c">C · Distância horizontal até a cumeeira</label>
+              <div class="inputrow"><input id="in-c" inputmode="decimal" autocomplete="off" value="6850"><span class="unit">mm</span></div>
+              <span class="hint">Da extremidade/beiral até a cumeeira, na horizontal (meio vão).</span>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field wide transpasse" data-field="transpasse">
+              <label for="in-transpasse">Transpasse abaixo da tesoura</label>
+              <div class="inputrow"><input id="in-transpasse" inputmode="decimal" autocomplete="off" value="1620"><span class="unit">mm</span></div>
+              <span class="hint">Distância <strong>vertical</strong> da face inferior (banzo inferior) da tesoura até a ponta inferior da telha. O trecho vertical total da peça é <strong>A + transpasse</strong>.</span>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field wide">
+              <label id="label-padrao">Padrão da curva (raio, vertical e reto)</label>
+              <div class="seg seg3" role="group" aria-labelledby="label-padrao">
+                <button type="button" id="padrao-tm1" aria-pressed="true">TM1</button>
+                <button type="button" id="padrao-tm2" aria-pressed="false">TM2</button>
+                <button type="button" id="padrao-custom" aria-pressed="false">Personalizado</button>
+              </div>
+              <span class="hint" id="hint-padrao">TM1: raio 424,30 mm · transpasse 1.620 mm · vertical total 2.340 mm · reto 570 mm.</span>
+            </div>
+          </div>
+          <p class="meia-note"><strong>A, B e C definem o ângulo.</strong> O raio depende do padrão da peça e do fabricante — no personalizado, informe abaixo o raio que o fabricante vai usar.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Geometria da peça</legend>
+          <div class="fields">
+            <div class="field" data-field="vertical">
+              <label for="in-vertical">Trecho vertical total</label>
+              <div class="inputrow"><input id="in-vertical" inputmode="decimal" autocomplete="off" value="2340"><span class="unit">mm</span></div>
+              <span class="hint" id="hint-vertical">= A (720) + transpasse abaixo da tesoura (1.620).</span>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field" data-field="raio">
+              <label for="in-raio">Raio da curva</label>
+              <div class="inputrow"><input id="in-raio" inputmode="decimal" autocomplete="off" value="424,30"><span class="unit">mm</span></div>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field" data-field="angulo">
+              <label for="in-angulo" id="label-angulo">Ângulo da curva</label>
+              <div class="inputrow"><input id="in-angulo" inputmode="decimal" autocomplete="off" value="82"><span class="unit">°</span></div>
+              <span class="hint" id="hint-inclinacao"></span>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field" data-field="reto">
+              <label for="in-reto">Trecho reto</label>
+              <div class="inputrow"><input id="in-reto" inputmode="decimal" autocomplete="off" value="570"><span class="unit">mm</span></div>
+              <span class="error" role="alert"></span>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Galpão e chapa</legend>
+          <div class="fields">
+            <div class="field" data-field="larguraUtil">
+              <label for="in-util">Largura útil da telha</label>
+              <div class="inputrow"><input id="in-util" inputmode="decimal" autocomplete="off" value="1000"><span class="unit">mm</span></div>
+              <span class="hint">Cobertura de cada peça ao longo do galpão.</span>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field" data-field="larguraTotal">
+              <label for="in-total">Largura total da chapa</label>
+              <div class="inputrow"><input id="in-total" inputmode="decimal" autocomplete="off" value="1200"><span class="unit">mm</span></div>
+              <span class="hint">Largura da bobina/chapa antes da dobra.</span>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field" data-field="comprimento">
+              <label for="in-galpoes">Comprimento do galpão</label>
+              <div class="inputrow"><input id="in-galpoes" inputmode="decimal" autocomplete="off" value="30"><span class="unit">m</span></div>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field">
+              <label id="label-lados">Lados com esta peça</label>
+              <div class="seg" role="group" aria-labelledby="label-lados">
+                <button type="button" id="lados-1" aria-pressed="true">1 lado</button>
+                <button type="button" id="lados-2" aria-pressed="false">2 lados</button>
+              </div>
+              <span class="hint">Quantos beirais usam este mesmo modelo.</span>
+            </div>
+            <div class="field" data-field="espessura">
+              <label for="in-espessura">Espessura da chapa</label>
+              <div class="inputrow"><input id="in-espessura" inputmode="decimal" autocomplete="off" value="0,50"><span class="unit">mm</span></div>
+              <span class="error" role="alert"></span>
+            </div>
+            <div class="field" data-field="preco">
+              <label for="in-preco">Preço do aço <span style="color:var(--muted);font-weight:500">(opcional)</span></label>
+              <div class="inputrow"><input id="in-preco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 9,50"><span class="unit">R$/kg</span></div>
+              <span class="error" role="alert"></span>
+            </div>
+          </div>
+        </fieldset>
+      </form>
+    </section>
+
+    <!-- ============ DESENHO + RESULTADOS ============ -->
+    <div class="stack">
+      <figure class="drawing" id="fig-tesoura" hidden>
+        <svg id="svg-tesoura" viewBox="0 0 680 440" role="img" aria-label="Desenho esquemático da meia tesoura com cotas A, B, C e transpasse abaixo da tesoura"></svg>
+        <figcaption>Meia tesoura esquemática: <strong>A</strong> = altura no beiral, <strong>B</strong> = altura na cumeeira, <strong>C</strong> = distância horizontal até a cumeeira. A telha curva (verde) acompanha a inclinação no beiral; a cota laranja abaixo do banzo inferior é o <strong>transpasse abaixo da tesoura</strong>, até a ponta inferior da telha (desenho esquemático, sem escala).</figcaption>
+      </figure>
+
+      <figure class="drawing">
+        <svg id="svg" viewBox="0 0 680 540" role="img" aria-label="Desenho esquemático cotado da telha multidobra"></svg>
+        <figcaption>Desenho esquemático da peça (vertical → curva → reto), redesenhado a cada alteração. Confira as cotas antes de fabricar.</figcaption>
+      </figure>
+
+      <div class="alert" id="alert" role="alert"></div>
+
+      <div id="results" aria-live="polite">
+        <div class="stack">
+          <div class="meia-destaque" id="meia-destaque" hidden>
+            <div class="label">Ângulo da curva para fabricação</div>
+            <div class="big"><span id="r-angulo-curva">—</span><small>°</small></div>
+            <div class="sub2" id="r-angulo-sub">—</div>
+            <div class="meia-stats">
+              <div><div class="k">Diferença de altura (B − A)</div><div class="val"><span id="r-diff">—</span> mm</div></div>
+              <div><div class="k">Inclinação da cobertura</div><div class="val"><span id="r-inclinacao-pct">—</span>%</div></div>
+              <div><div class="k">Comprimento inclinado</div><div class="val"><span id="r-inclinado">—</span> mm</div></div>
+              <div><div class="k">Transpasse abaixo da tesoura</div><div class="val"><span id="r-transpasse-destaque">—</span> mm</div></div>
+            </div>
+          </div>
+
+          <div class="hero-result">
+            <div class="label">Comprimento desenvolvido da peça</div>
+            <div class="big"><span id="r-desenvolvido">—</span> <small>mm</small></div>
+            <div class="alt" id="r-desenvolvido-alt">—</div>
+          </div>
+
+          <div class="metrics">
+            <div class="metric accent">
+              <div class="mlabel">Transpasse abaixo da tesoura</div>
+              <div class="mvalue"><span id="r-transpasse">—</span> <small>mm</small></div>
+              <div class="mnote" id="r-transpasse-note">—</div>
+            </div>
+            <div class="metric accent">
+              <div class="mlabel">Quantidade total</div>
+              <div class="mvalue"><span id="r-qtd">—</span> <small>peças</small></div>
+              <div class="mnote" id="r-qtd-note">—</div>
+            </div>
+            <div class="metric accent2">
+              <div class="mlabel">Arco da curva</div>
+              <div class="mvalue"><span id="r-arco">—</span> <small>mm</small></div>
+              <div class="mnote" id="r-arco-note">—</div>
+            </div>
+            <div class="metric">
+              <div class="mlabel">Área total de chapa</div>
+              <div class="mvalue"><span id="r-area">—</span> <small>m²</small></div>
+              <div class="mnote" id="r-area-note">—</div>
+            </div>
+            <div class="metric">
+              <div class="mlabel">Peso estimado</div>
+              <div class="mvalue"><span id="r-peso">—</span> <small>kg</small></div>
+              <div class="mnote" id="r-peso-note">—</div>
+            </div>
+            <div class="metric">
+              <div class="mlabel">Área por peça</div>
+              <div class="mvalue"><span id="r-area-peca">—</span> <small>m²</small></div>
+              <div class="mnote" id="r-area-peca-note">—</div>
+            </div>
+            <div class="metric">
+              <div class="mlabel">Custo estimado do aço</div>
+              <div class="mvalue" id="r-custo">—</div>
+              <div class="mnote" id="r-custo-note">Informe o preço por kg para calcular.</div>
+            </div>
+          </div>
+
+          <section class="card" aria-labelledby="h-memoria">
+            <h2 id="h-memoria"><span class="num">2</span> Memória de cálculo</h2>
+            <ol class="memory" id="memory"></ol>
+          </section>
+
+          <div class="actions">
+            <button type="button" class="btn primary" id="btn-pdf">Exportar PDF</button>
+            <button type="button" class="btn secondary" id="btn-copy">Copiar resumo</button>
+            <button type="button" class="btn ghost" id="btn-csv">Baixar lista CSV</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notice">
+    <strong>Antes de fabricar, confira:</strong>
+    <ul>
+      <li>a <strong>largura útil e total</strong> da telha e o <strong>raio mínimo de dobra</strong> com o fabricante/fornecedor da chapa;</li>
+      <li>as <strong>tolerâncias</strong> de corte e dobra, transpasse entre peças e fixações;</li>
+      <li>as medidas reais em obra — esta ferramenta é um auxílio de cálculo e <strong>não substitui o projeto estrutural nem a conferência em obra</strong>.</li>
+    </ul>
+  </aside>
+
+  <p class="foot">Protótipo Loogipro · Peso estimado com massa específica do aço de 7.850 kg/m³, sem perdas de corte.</p>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+
+  var PRESETS = {
+    tm1: { nome:"TM1", vertical:2340, transpasse:1620, raio:424.30, angulo:82, reto:570 },
+    tm2: { nome:"TM2", vertical:1800, transpasse:1080, raio:319.49, angulo:82, reto:570 }
+  };
+  var presetAtual = "tm1";
+  var padraoCurva = "tm1"; // dentro da meia tesoura: tm1 | tm2 | custom
+  var lados = 1;
+  var ultimo = null; // último resultado válido
+  var ultimoPassos = []; // memória do último cálculo válido (vai para o PDF)
+
+  var FIELDS = {
+    alturaA:     { el:$("in-a"),         label:"altura A (beiral)" },
+    alturaB:     { el:$("in-b"),         label:"altura B (cumeeira)" },
+    distanciaC:  { el:$("in-c"),         label:"distância C" },
+    transpasse:  { el:$("in-transpasse"),label:"transpasse abaixo da tesoura" },
+    vertical:    { el:$("in-vertical"),  label:"trecho vertical total" },
+    raio:        { el:$("in-raio"),      label:"raio da curva" },
+    angulo:      { el:$("in-angulo"),    label:"ângulo da curva" },
+    reto:        { el:$("in-reto"),      label:"trecho reto" },
+    larguraUtil: { el:$("in-util"),      label:"largura útil" },
+    larguraTotal:{ el:$("in-total"),     label:"largura total da chapa" },
+    comprimento: { el:$("in-galpoes"),   label:"comprimento do galpão" },
+    espessura:   { el:$("in-espessura"), label:"espessura" },
+    preco:       { el:$("in-preco"),     label:"preço do aço" }
+  };
+  var GEOMETRY = ["vertical","raio","angulo","reto"];
+
+  function fmt(n, dec){
+    if (dec === undefined) dec = 2;
+    return n.toLocaleString("pt-BR",{minimumFractionDigits:dec,maximumFractionDigits:dec});
+  }
+  function fmtInt(n){ return Math.round(n).toLocaleString("pt-BR"); }
+  function fmtMoney(n){
+    return n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+  }
+  function parseNum(str){
+    if (str === null || str === undefined) return NaN;
+    var s = String(str).trim().replace(/\s/g,"");
+    if (s === "") return NaN;
+    // aceita 1.234,56 / 1234,56 / 1234.56 / 1.800 (milhar)
+    if (s.indexOf(",") > -1) s = s.replace(/\./g,"").replace(",",".");
+    else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g,"");
+    return Number(s);
+  }
+  function setInput(key, value, dec){
+    FIELDS[key].el.value = fmt(value, dec === undefined ? 2 : dec).replace(/\.00$/,"").replace(/,00$/,"");
+    if (key === "vertical" || key === "reto" || key === "larguraUtil" || key === "larguraTotal")
+      FIELDS[key].el.value = String(Math.round(value));
+  }
+
+  function setNumInput(key, value){
+    // sem separador de milhar no campo, para continuar fácil de editar
+    FIELDS[key].el.value = value.toFixed(2).replace(".", ",")
+      .replace(/,00$/, "").replace(/(,\d)0$/, "$1");
+  }
+
+  function validate(v){
+    var errors = {};
+    function req(key, test, msg){
+      if (isNaN(v[key])) errors[key] = "Informe o valor de " + FIELDS[key].label + ".";
+      else if (!test(v[key])) errors[key] = msg;
+    }
+    req("vertical", function(x){return x>0 && x<=20000;}, "O trecho vertical total deve ser maior que zero (até 20.000 mm).");
+    req("raio", function(x){return x>0 && x<=10000;}, "O raio deve ser maior que zero (até 10.000 mm).");
+    req("angulo", function(x){return x>0 && x<180;}, "O ângulo deve ficar entre 0° e 180° (ex.: 82°).");
+    req("reto", function(x){return x>=0 && x<=20000;}, "O trecho reto não pode ser negativo (até 20.000 mm).");
+    req("larguraUtil", function(x){return x>0 && x<=5000;}, "A largura útil deve ser maior que zero.");
+    req("larguraTotal", function(x){return x>0 && x<=5000;}, "A largura total deve ser maior que zero.");
+    req("comprimento", function(x){return x>0 && x<=1000;}, "O comprimento do galpão deve ser maior que zero, em metros.");
+    req("espessura", function(x){return x>0 && x<=10;}, "A espessura deve ser maior que zero (ex.: 0,50 mm).");
+    if (!isNaN(v.preco) && v.preco < 0) errors.preco = "O preço por kg não pode ser negativo.";
+    if (presetAtual === "meia"){
+      req("alturaA", function(x){return x>0 && x<=20000;}, "A altura A (no beiral) deve ser maior que zero, em milímetros.");
+      req("alturaB", function(x){return x>0 && x<=20000;}, "A altura B (na cumeeira) deve ser maior que zero, em milímetros.");
+      req("distanciaC", function(x){return x>0 && x<=100000;}, "A distância C deve ser maior que zero — é a medida horizontal do beiral até a cumeeira, em milímetros.");
+      req("transpasse", function(x){return x>=0 && x<=20000;},
+        "O transpasse abaixo da tesoura não pode ser negativo. Aumente o trecho vertical total (ele precisa ser pelo menos a altura A) ou reduza o transpasse.");
+      if (!errors.alturaA && !errors.vertical && v.vertical < v.alturaA)
+        errors.vertical = "O trecho vertical total precisa ser pelo menos a altura A (" + fmtInt(v.alturaA) +
+          " mm), senão o transpasse abaixo da tesoura fica negativo.";
+      if (!errors.alturaA && !errors.alturaB && v.alturaB <= v.alturaA)
+        errors.alturaB = "A altura B (cumeeira) precisa ser maior que a altura A (beiral) — confira se as duas não foram trocadas.";
+    }
+    if (!errors.larguraUtil && !errors.larguraTotal && v.larguraUtil > v.larguraTotal)
+      errors.larguraUtil = "A largura útil não pode ser maior que a largura total da chapa.";
+    return errors;
+  }
+
+  function readValues(){
+    var v = {};
+    Object.keys(FIELDS).forEach(function(k){ v[k] = parseNum(FIELDS[k].el.value); });
+    if (FIELDS.preco.el.value.trim() === "") v.preco = NaN; // opcional
+    return v;
+  }
+
+  function calculate(v){
+    var rad = v.angulo * Math.PI / 180;
+    var arco = v.raio * rad;
+    var desenvolvido = v.vertical + arco + v.reto;
+    var pecasPorLado = Math.ceil((v.comprimento * 1000) / v.larguraUtil);
+    var qtd = pecasPorLado * lados;
+    var cobertura = pecasPorLado * v.larguraUtil; // mm por lado
+    var areaPeca = (desenvolvido / 1000) * (v.larguraTotal / 1000); // m²
+    var area = areaPeca * qtd;
+    var peso = area * (v.espessura / 1000) * 7850; // kg
+    var pesoPeca = peso / qtd;
+    var custo = isNaN(v.preco) ? null : peso * v.preco;
+    var meia = null;
+    if (presetAtual === "meia"){
+      var diff = v.alturaB - v.alturaA;
+      var slopeRad = Math.atan(diff / v.distanciaC);
+      meia = {
+        diff: diff,
+        slopeDeg: slopeRad * 180 / Math.PI,
+        slopePct: diff / v.distanciaC * 100,
+        curveDeg: 90 - slopeRad * 180 / Math.PI,
+        inclined: Math.sqrt(v.distanciaC*v.distanciaC + diff*diff)
+      };
+    }
+    return {
+      v:v, meia:meia, rad:rad, arco:arco, desenvolvido:desenvolvido,
+      transpasse: isNaN(v.alturaA) ? NaN : v.vertical - v.alturaA,
+      pecasPorLado:pecasPorLado, qtd:qtd, cobertura:cobertura,
+      sobra:cobertura - v.comprimento*1000,
+      areaPeca:areaPeca, area:area, peso:peso, pesoPeca:pesoPeca, custo:custo,
+      inclinacao: 90 - v.angulo
+    };
+  }
+
+  /* ---------------- desenho SVG ---------------- */
+  function drawSVG(r){
+    var v = r.v, th = r.rad;
+    // perfil em mm (x p/ direita, y p/ cima), início na base do trecho vertical
+    var A = {x:0, y:0};
+    var B = {x:0, y:v.vertical};
+    var C = {x:v.raio*(1-Math.cos(th)), y:v.vertical + v.raio*Math.sin(th)};
+    var dir = {x:Math.sin(th), y:Math.cos(th)}; // direção do trecho reto
+    var D = {x:C.x + v.reto*dir.x, y:C.y + v.reto*dir.y};
+    var center = {x:v.raio, y:v.vertical};
+
+    var W=680,H=540, mL=118,mR=96,mT=78,mB=92;
+    var bw=Math.max(D.x, center.x, 1), bh=Math.max(D.y,1);
+    var scale=Math.min((W-mL-mR)/bw,(H-mT-mB)/bh);
+    var drawnW=bw*scale, drawnH=bh*scale;
+    var ox=mL+((W-mL-mR)-drawnW)/2, oy=H-mB-((H-mT-mB)-drawnH)/2;
+    function P(p){ return {x:ox+p.x*scale, y:oy-p.y*scale}; }
+    var a=P(A),b=P(B),c=P(C),d=P(D),ctr=P(center);
+
+    // caminho do perfil (amostra do arco)
+    var pts=[a,b], i, s;
+    for(i=1;i<=40;i++){ s=th*i/40; pts.push(P({x:v.raio*(1-Math.cos(s)), y:v.vertical+v.raio*Math.sin(s)})); }
+    pts.push(d);
+    var path="M"+pts.map(function(p){return p.x.toFixed(1)+" "+p.y.toFixed(1);}).join(" L");
+
+    var azul="#04325A", laranja="#E16118", amarelo="#FFCC01", cinza="#7C97AD";
+    var out=[];
+    out.push('<defs><pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse">'
+      +'<path d="M34 0H0V34" fill="none" stroke="#DCE7F1" stroke-width="1"/></pattern>'
+      +'<marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+      +'<path d="M0 0L10 5L0 10z" fill="'+laranja+'"/></marker></defs>');
+    out.push('<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="url(#grid)" rx="10"/>');
+
+    // referências tracejadas (parede / cobertura)
+    out.push('<line x1="'+a.x+'" y1="'+(a.y+34)+'" x2="'+a.x+'" y2="'+(b.y-6)+'" stroke="'+cinza+'" stroke-width="1.2" stroke-dasharray="5 5" opacity=".65"/>');
+    var ext={x:d.x+dir.x*70, y:d.y-dir.y*70};
+    out.push('<line x1="'+c.x+'" y1="'+c.y+'" x2="'+ext.x+'" y2="'+ext.y+'" stroke="'+cinza+'" stroke-width="1.2" stroke-dasharray="5 5" opacity=".65"/>');
+
+    // raio: centro + linha até o meio do arco
+    var midS=th/2;
+    var mid=P({x:v.raio*(1-Math.cos(midS)), y:v.vertical+v.raio*Math.sin(midS)});
+    out.push('<line x1="'+ctr.x+'" y1="'+ctr.y+'" x2="'+mid.x+'" y2="'+mid.y+'" stroke="'+cinza+'" stroke-width="1.4" stroke-dasharray="6 4"/>');
+    out.push('<circle cx="'+ctr.x+'" cy="'+ctr.y+'" r="3.5" fill="'+cinza+'"/>');
+    var rLabelX=(ctr.x+mid.x)/2+10, rLabelY=(ctr.y+mid.y)/2-8;
+    out.push(text(rLabelX,rLabelY,"R "+fmt(v.raio),"start",azul,16,600));
+
+    // perfil da peça
+    out.push('<path d="'+path+'" fill="none" stroke="'+amarelo+'" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>');
+    out.push('<path d="'+path+'" fill="none" stroke="'+azul+'" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>');
+    [a,b,c,d].forEach(function(p){ out.push('<circle cx="'+p.x+'" cy="'+p.y+'" r="4" fill="#fff" stroke="'+azul+'" stroke-width="2.4"/>'); });
+
+    // cota vertical (esquerda)
+    var vx=a.x-56;
+    out.push(dimLine(vx,a.y,vx,b.y));
+    out.push(extLine(a.x-8,a.y,vx-8,a.y)); out.push(extLine(b.x-8,b.y,vx-8,b.y));
+    out.push('<text x="'+(vx-12)+'" y="'+((a.y+b.y)/2)+'" transform="rotate(-90 '+(vx-12)+' '+((a.y+b.y)/2)+')" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="16" font-weight="600" fill="'+laranja+'">'
+      + fmtInt(v.vertical)+' mm</text>');
+    out.push(text(vx+2, a.y+26, "vertical", "middle", cinza, 13, 500));
+
+    // banzo inferior da tesoura + transpasse abaixo dela (ate a ponta da telha)
+    if (!isNaN(r.transpasse) && r.transpasse > 0 && r.transpasse < v.vertical){
+      var banzoY = P({x:0, y:r.transpasse}).y;
+      var tDimX = a.x + 58;
+      var tLabelX = Math.min(tDimX + 14, W - 252);
+      out.push('<line x1="'+(a.x-34)+'" y1="'+banzoY+'" x2="'+(a.x+196)+'" y2="'+banzoY+'" stroke="'+azul+'" stroke-width="1.6" stroke-dasharray="8 5" opacity=".75"/>');
+      // trecho da telha abaixo do banzo em laranja
+      out.push('<line x1="'+a.x+'" y1="'+banzoY+'" x2="'+a.x+'" y2="'+a.y+'" stroke="'+laranja+'" stroke-width="7" stroke-linecap="round"/>');
+      out.push('<circle cx="'+a.x+'" cy="'+banzoY+'" r="4" fill="#fff" stroke="'+laranja+'" stroke-width="2.4"/>');
+      // cota A: do topo do vertical ate o banzo inferior
+      out.push(dimLine(tDimX, banzoY, tDimX, b.y));
+      out.push(extLine(a.x+8, b.y, tDimX+8, b.y));
+      out.push(text(tLabelX, (b.y+banzoY)/2 - 4, "A = "+fmtInt(v.alturaA)+" mm", "start", azul, 15, 600));
+      out.push(text(tLabelX, (b.y+banzoY)/2 + 16, "até o banzo inferior da tesoura", "start", cinza, 12.5, 500));
+      // cota do transpasse: do banzo inferior ate a ponta inferior da telha
+      out.push(dimLine(tDimX, a.y, tDimX, banzoY));
+      out.push(extLine(a.x+8, banzoY, tDimX+8, banzoY));
+      out.push(extLine(a.x+8, a.y, tDimX+8, a.y));
+      out.push(text(tLabelX, (banzoY+a.y)/2 - 4, "transpasse abaixo da tesoura", "start", laranja, 15, 700));
+      out.push(text(tLabelX, (banzoY+a.y)/2 + 18, fmt(r.transpasse, r.transpasse % 1 ? 2 : 0)+" mm", "start", laranja, 17, 700));
+    }
+
+    // cota do trecho reto (paralela, acima)
+    if (v.reto > 0){
+      var n={x:-Math.cos(th), y:-Math.sin(th)}; // normal p/ cima na tela
+      var off=38;
+      var c2={x:c.x+n.x*off,y:c.y+n.y*off}, d2={x:d.x+n.x*off,y:d.y+n.y*off};
+      out.push(dimLine(c2.x,c2.y,d2.x,d2.y));
+      out.push(extLine(c.x+n.x*10,c.y+n.y*10,c.x+n.x*(off+8),c.y+n.y*(off+8)));
+      out.push(extLine(d.x+n.x*10,d.y+n.y*10,d.x+n.x*(off+8),d.y+n.y*(off+8)));
+      var angDeg=Math.atan2(d2.y-c2.y,d2.x-c2.x)*180/Math.PI;
+      var mx=(c2.x+d2.x)/2+n.x*16, my=(c2.y+d2.y)/2+n.y*16;
+      out.push('<text x="'+mx+'" y="'+my+'" transform="rotate('+angDeg.toFixed(1)+' '+mx+' '+my+')" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="16" font-weight="600" fill="'+laranja+'">'
+        + fmtInt(v.reto)+' mm reto</text>');
+    }
+
+    // arco + ângulo (chamada junto à curva)
+    var arcPtS=th*0.72;
+    var arcPt=P({x:v.raio*(1-Math.cos(arcPtS)), y:v.vertical+v.raio*Math.sin(arcPtS)});
+    var callX=Math.max(14, arcPt.x-150), callY=Math.max(30, arcPt.y-64);
+    out.push('<polyline points="'+arcPt.x+','+arcPt.y+' '+(callX+128)+','+(callY+6)+' '+(callX+8)+','+(callY+6)+'" fill="none" stroke="'+laranja+'" stroke-width="1.4"/>');
+    out.push('<circle cx="'+arcPt.x+'" cy="'+arcPt.y+'" r="3.4" fill="'+laranja+'"/>');
+    out.push(text(callX,callY-8,"arco "+fmt(r.arco)+" mm","start",laranja,16,600));
+    out.push(text(callX,callY+38,"ângulo "+fmt(v.angulo, r.meia?2:(v.angulo%1?1:0))+"°","start",cinza,13.5,500));
+
+    // inclinação do trecho reto
+    if (v.reto > 0){
+      out.push(text(Math.min(W-14,d.x+88), Math.max(24,d.y-20),
+        "inclinação "+fmt(r.inclinacao, r.meia?2:(r.inclinacao%1?1:0))+"°","end",cinza,13.5,500));
+    }
+
+    // faixa do comprimento desenvolvido
+    var bandY=H-58;
+    out.push('<rect x="18" y="'+bandY+'" width="'+(W-36)+'" height="42" rx="10" fill="'+azul+'"/>');
+    out.push('<text x="'+(W/2)+'" y="'+(bandY+27)+'" text-anchor="middle" font-family="Archivo,sans-serif" font-size="17" font-weight="700" fill="#fff">'
+      +'Desenvolvido = '+fmtInt(v.vertical)+' + '+fmt(r.arco)+' + '+fmtInt(v.reto)
+      +' = <tspan fill="'+amarelo+'">'+fmt(r.desenvolvido)+' mm</tspan></text>');
+
+    $("svg").innerHTML = out.join("");
+    $("svg").setAttribute("aria-label",
+      "Desenho esquemático: trecho vertical de "+fmtInt(v.vertical)+" milímetros, curva de raio "+
+      fmt(v.raio)+" milímetros e ângulo de "+fmt(v.angulo,1)+" graus, trecho reto de "+fmtInt(v.reto)+
+      " milímetros. Transpasse abaixo da tesoura de "+fmt(r.transpasse,0)+
+      " milímetros, da face inferior da tesoura até a ponta da telha. Comprimento desenvolvido de "+
+      fmt(r.desenvolvido)+" milímetros.");
+
+    function text(x,y,str,anchor,fill,size,weight){
+      return '<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-family="IBM Plex Mono,monospace" font-size="'+size+'" font-weight="'+weight+'" fill="'+fill+'">'+str+'</text>';
+    }
+    function dimLine(x1,y1,x2,y2){
+      return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+laranja+'" stroke-width="1.6" marker-start="url(#arr)" marker-end="url(#arr)"/>';
+    }
+    function extLine(x1,y1,x2,y2){
+      return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+laranja+'" stroke-width="1" opacity=".55"/>';
+    }
+  }
+
+
+  /* ---------------- desenho da meia tesoura ---------------- */
+  function drawTruss(r){
+    var v=r.v, m=r.meia;
+    var W=680,H=440;
+    var azul="#04325A", laranja="#E16118", verde="#0E7A4D", cinza="#7C97AD";
+    var xL=170, xR=535, yBase=272;
+    var scaleY=178/Math.max(v.alturaB,1);
+    var yA=yBase-v.alturaA*scaleY, yB=yBase-v.alturaB*scaleY;
+    var slopeAng=Math.atan2(yA-yB,xR-xL)*180/Math.PI; // negativo (sobe p/ direita)
+    function topY(x){ return yA+(yB-yA)*(x-xL)/(xR-xL); }
+    var out=[];
+    out.push('<defs><pattern id="grid2" width="34" height="34" patternUnits="userSpaceOnUse">'
+      +'<path d="M34 0H0V34" fill="none" stroke="#DCE7F1" stroke-width="1"/></pattern>'
+      +'<marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+      +'<path d="M0 0L10 5L0 10z" fill="'+laranja+'"/></marker></defs>');
+    out.push('<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="url(#grid2)" rx="10"/>');
+
+    // treliça esquemática: 5 painéis, montantes + diagonais
+    var panels=5, i, x0,x1;
+    for(i=0;i<panels;i++){
+      x0=xL+(xR-xL)*i/panels; x1=xL+(xR-xL)*(i+1)/panels;
+      out.push('<line x1="'+x0+'" y1="'+yBase+'" x2="'+x1+'" y2="'+topY(x1)+'" stroke="'+cinza+'" stroke-width="3"/>');
+      if(i>0) out.push('<line x1="'+x0+'" y1="'+yBase+'" x2="'+x0+'" y2="'+topY(x0)+'" stroke="#2E6DA8" stroke-width="3.4"/>');
+    }
+    out.push('<line x1="'+xL+'" y1="'+yBase+'" x2="'+xR+'" y2="'+yBase+'" stroke="'+azul+'" stroke-width="6" stroke-linecap="round"/>');
+    out.push('<line x1="'+xL+'" y1="'+yA+'" x2="'+xR+'" y2="'+yB+'" stroke="'+azul+'" stroke-width="6" stroke-linecap="round"/>');
+    out.push('<line x1="'+xL+'" y1="'+yBase+'" x2="'+xL+'" y2="'+yA+'" stroke="'+azul+'" stroke-width="6" stroke-linecap="round"/>');
+    out.push('<line x1="'+xR+'" y1="'+yBase+'" x2="'+xR+'" y2="'+yB+'" stroke="'+azul+'" stroke-width="6" stroke-linecap="round"/>');
+    // eixo da cumeeira
+    out.push('<line x1="'+xR+'" y1="'+(yB-34)+'" x2="'+xR+'" y2="'+(yBase+18)+'" stroke="'+cinza+'" stroke-width="1.2" stroke-dasharray="7 5" opacity=".7"/>');
+    out.push(text(xR, yB-42, "cumeeira", "middle", cinza, 13.5, 500));
+
+    // telha curva no beiral (verde): vertical -> curva -> acompanha a inclinação
+    var dirx=Math.cos(slopeAng*Math.PI/180), diry=-Math.sin(slopeAng*Math.PI/180); // sobe p/ a cumeeira
+    var nx=-diry, ny=dirx; // normal p/ fora (cima)
+    if(ny>0){nx=-nx;ny=-ny;}
+    var tileX=xL-22;
+    var pTop={x:xL+dirx*118+nx*13, y:yA+diry*118+ny*13};
+    var pCurveEnd={x:xL+dirx*34+nx*13, y:yA+diry*34+ny*13};
+    var tileBottom=yBase+72;
+    var path="M"+tileX+" "+tileBottom+" L"+tileX+" "+(yA+16)
+      +" Q"+tileX+" "+(yA-13)+" "+pCurveEnd.x.toFixed(1)+" "+pCurveEnd.y.toFixed(1)
+      +" L"+pTop.x.toFixed(1)+" "+pTop.y.toFixed(1);
+    out.push('<path d="'+path+'" fill="none" stroke="'+verde+'" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>');
+    out.push(text(tileX+14, yBase+42, "telha", "start", verde, 13.5, 600));
+
+    // comprimento inclinado ao longo do banzo superior
+    var mx=(xL+xR)/2+44+nx*34, my=(yA+yB)/2-12+ny*34;
+    out.push('<text x="'+mx+'" y="'+my+'" transform="rotate('+(-slopeAng).toFixed(1)+' '+mx+' '+my+')" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="15.5" font-weight="600" fill="'+laranja+'">'
+      + fmt(m.inclined)+' mm inclinado</text>');
+
+    // cota A (esquerda)
+    var ax=92;
+    out.push(dim(ax,yBase,ax,yA));
+    out.push(ext(xL-34,yBase,ax-8,yBase)); out.push(ext(xL-34,yA,ax-8,yA));
+    out.push(badge(ax,(yBase+yA)/2,"A"));
+    out.push('<text x="'+(ax-16)+'" y="'+((yBase+yA)/2)+'" transform="rotate(-90 '+(ax-16)+' '+((yBase+yA)/2)+')" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="16" font-weight="600" fill="'+laranja+'">'
+      + fmtInt(v.alturaA)+' mm</text>');
+
+    // cota B (direita)
+    var bx=592;
+    out.push(dim(bx,yBase,bx,yB));
+    out.push(ext(xR+10,yBase,bx+8,yBase)); out.push(ext(xR+10,yB,bx+8,yB));
+    out.push(badge(bx,(yBase+yB)/2,"B"));
+    out.push('<text x="'+(bx+24)+'" y="'+((yBase+yB)/2)+'" transform="rotate(-90 '+(bx+24)+' '+((yBase+yB)/2)+')" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="16" font-weight="600" fill="'+laranja+'">'
+      + fmtInt(v.alturaB)+' mm</text>');
+
+    // cota C (embaixo)
+    var cy=yBase+118;
+    out.push(dim(xL,cy,xR,cy));
+    out.push(ext(xL,yBase+14,xL,cy+8)); out.push(ext(xR,yBase+14,xR,cy+8));
+    out.push(badge((xL+xR)/2,cy,"C"));
+    out.push(text((xL+xR)/2,cy+30,fmtInt(v.distanciaC)+" mm","middle",laranja,16,600));
+
+    // transpasse abaixo da tesoura: do banzo inferior ate a ponta inferior da telha
+    out.push('<line x1="'+tileX+'" y1="'+yBase+'" x2="'+tileX+'" y2="'+tileBottom+'" stroke="'+laranja+'" stroke-width="8" stroke-linecap="round"/>');
+    out.push(dim(ax,tileBottom,ax,yBase));
+    out.push(ext(tileX-8,tileBottom,ax-8,tileBottom));
+    out.push(text(22, tileBottom+30,
+      "transpasse abaixo da tesoura: "+fmt(r.transpasse, r.transpasse % 1 ? 2 : 0)+" mm",
+      "start", laranja, 16.5, 700));
+
+    // chamada do ângulo da curva junto ao beiral
+    out.push(text(22, 40, "curva "+fmt(m.curveDeg)+"°", "start", verde, 18, 700));
+    out.push(text(22, 64, "inclinação "+fmt(m.slopeDeg)+"° · "+fmt(m.slopePct)+"%", "start", cinza, 13.5, 500));
+
+    $("svg-tesoura").innerHTML=out.join("");
+    $("svg-tesoura").setAttribute("aria-label",
+      "Meia tesoura: A altura no beiral "+fmtInt(v.alturaA)+" milímetros, B altura na cumeeira "+
+      fmtInt(v.alturaB)+" milímetros, C distância horizontal "+fmtInt(v.distanciaC)+
+      " milímetros. Transpasse abaixo da tesoura de "+fmt(r.transpasse,0)+
+      " milímetros, do banzo inferior até a ponta inferior da telha. Inclinação de "+
+      fmt(m.slopeDeg)+" graus, ângulo da curva de "+fmt(m.curveDeg)+" graus.");
+
+    function text(x,y,str,anchor,fill,size,weight){
+      return '<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-family="IBM Plex Mono,monospace" font-size="'+size+'" font-weight="'+weight+'" fill="'+fill+'">'+str+'</text>';
+    }
+    function dim(x1,y1,x2,y2){
+      return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+laranja+'" stroke-width="1.6" marker-start="url(#arr2)" marker-end="url(#arr2)"/>';
+    }
+    function ext(x1,y1,x2,y2){
+      return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+laranja+'" stroke-width="1" opacity=".55"/>';
+    }
+    function badge(x,y,letter){
+      return '<circle cx="'+x+'" cy="'+y+'" r="12" fill="'+azul+'"/>'
+        +'<text x="'+x+'" y="'+(y+5)+'" text-anchor="middle" font-family="Archivo,sans-serif" font-size="14" font-weight="800" fill="#FFCC01">'+letter+'</text>';
+    }
+  }
+
+  /* ---------------- resultados ---------------- */
+  function padraoNome(){
+    return padraoCurva === "custom" ? "padrão personalizado" : "padrão " + PRESETS[padraoCurva].nome;
+  }
+  function modelName(){
+    if (presetAtual === "meia") return "Meia tesoura · " + padraoNome();
+    return presetAtual === "custom" ? "Personalizado" : PRESETS[presetAtual].nome;
+  }
+  function fileSlug(){
+    return modelName().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  }
+  function render(r){
+    var v=r.v;
+    $("r-desenvolvido").textContent = fmt(r.desenvolvido);
+    $("r-desenvolvido-alt").textContent =
+      "= " + fmt(r.desenvolvido/1000,3) + " m por peça · modelo " + modelName();
+    var transpOk = !isNaN(r.transpasse) && r.transpasse >= 0;
+    $("r-transpasse").textContent = transpOk ? fmt(r.transpasse, r.transpasse % 1 ? 2 : 0) : "—";
+    $("r-transpasse-note").textContent = transpOk
+      ? "Da face inferior da tesoura até a ponta da telha · vertical total " + fmtInt(v.vertical) +
+        " − A " + fmtInt(v.alturaA) + " mm"
+      : "Trecho vertical total menor que a altura A de referência (" + fmtInt(v.alturaA) + " mm).";
+    $("hint-vertical").textContent = transpOk
+      ? "= A (" + fmtInt(v.alturaA) + ") + transpasse abaixo da tesoura (" + fmtInt(r.transpasse) + ")."
+      : "Precisa ser pelo menos a altura A (" + fmtInt(v.alturaA) + " mm).";
+    if (presetAtual === "meia" && padraoCurva !== "custom"){
+      var pp = PRESETS[padraoCurva];
+      $("hint-padrao").textContent = pp.nome + ": raio " + fmt(pp.raio) + " mm · transpasse " +
+        fmtInt(pp.transpasse) + " mm · vertical total " + fmtInt(v.vertical) + " mm · reto " + fmtInt(pp.reto) + " mm.";
+    }
+    $("r-qtd").textContent = fmtInt(r.qtd);
+    $("r-qtd-note").textContent =
+      fmtInt(r.pecasPorLado) + " por lado × " + lados + (lados===1?" lado":" lados") +
+      " · cobertura de " + fmt(r.cobertura/1000,2) + " m por lado" +
+      (r.sobra>0 ? " (sobra de "+fmtInt(r.sobra)+" mm)" : "");
+    $("r-arco").textContent = fmt(r.arco);
+    $("r-arco-note").textContent = "R " + fmt(v.raio) + " mm × " + fmt(v.angulo, r.meia?2:(v.angulo%1?1:0)) + "° em radianos";
+    $("r-area").textContent = fmt(r.area);
+    $("r-area-note").textContent = fmtInt(r.qtd) + " peças × " + fmt(r.areaPeca,3) + " m²";
+    $("r-peso").textContent = fmt(r.peso,1);
+    $("r-peso-note").textContent = fmt(r.pesoPeca,2) + " kg por peça · chapa de " + fmt(v.espessura) + " mm";
+    $("r-area-peca").textContent = fmt(r.areaPeca,3);
+    $("r-area-peca-note").textContent = fmt(r.desenvolvido/1000,3) + " m × " + fmt(v.larguraTotal/1000,2) + " m";
+    if (r.custo === null){
+      $("r-custo").textContent = "—";
+      $("r-custo-note").textContent = "Informe o preço por kg para calcular.";
+    } else {
+      $("r-custo").textContent = fmtMoney(r.custo);
+      $("r-custo-note").textContent = fmt(r.peso,1) + " kg × " + fmtMoney(v.preco) + "/kg";
+    }
+    $("hint-inclinacao").textContent = r.meia
+      ? "Calculado da meia tesoura: 90° − " + fmt(r.meia.slopeDeg) + "° de inclinação."
+      : "Trecho reto fica a " + fmt(r.inclinacao, r.meia?2:(r.inclinacao%1?1:0)) + "° da horizontal.";
+    if (r.meia){
+      $("r-angulo-curva").textContent = fmt(r.meia.curveDeg);
+      $("r-angulo-sub").textContent =
+        "Inclinação da cobertura de " + fmt(r.meia.slopeDeg) + "° (" + fmt(r.meia.slopePct) +
+        "%) · curva = 90° − " + fmt(r.meia.slopeDeg) + "° · " + padraoNome() +
+        " (raio " + fmt(v.raio) + " mm)";
+      $("r-diff").textContent = fmtInt(r.meia.diff);
+      $("r-inclinacao-pct").textContent = fmt(r.meia.slopePct);
+      $("r-inclinado").textContent = fmt(r.meia.inclined);
+      $("r-transpasse-destaque").textContent = fmt(r.transpasse, r.transpasse % 1 ? 2 : 0);
+    }
+
+    var steps = [];
+    if (r.meia){
+      steps.push(
+        ["Diferença de altura (B − A)",
+         fmtInt(v.alturaB) + " − " + fmtInt(v.alturaA),
+         fmtInt(r.meia.diff) + " mm"],
+        ["Inclinação da cobertura",
+         "atan((B − A) ÷ C) = atan(" + fmtInt(r.meia.diff) + " ÷ " + fmtInt(v.distanciaC) + ")",
+         fmt(r.meia.slopeDeg) + "° · " + fmt(r.meia.slopePct) + "%"],
+        ["Ângulo da curva da telha",
+         "90° − inclinação = 90° − " + fmt(r.meia.slopeDeg) + "°",
+         fmt(r.meia.curveDeg) + "°"],
+        ["Comprimento inclinado da meia tesoura",
+         "√(C² + (B − A)²) = √(" + fmtInt(v.distanciaC) + "² + " + fmtInt(r.meia.diff) + "²)",
+         fmt(r.meia.inclined) + " mm"]
+      );
+    }
+    steps.push(
+      ["Ângulo em radianos",
+       fmt(v.angulo, r.meia?2:(v.angulo%1?1:0)) + "° × π ÷ 180",
+       fmt(r.rad,4) + " rad"],
+      ["Arco da curva",
+       "raio × ângulo = " + fmt(v.raio) + " × " + fmt(r.rad,4),
+       fmt(r.arco) + " mm"],
+      ["Transpasse abaixo da tesoura",
+       "vertical total − A = " + fmtInt(v.vertical) + " − " + fmtInt(v.alturaA) +
+         " (da face inferior da tesoura até a ponta da telha)",
+       (isNaN(r.transpasse) || r.transpasse < 0) ? "—" : fmt(r.transpasse, r.transpasse % 1 ? 2 : 0) + " mm"],
+      ["Comprimento desenvolvido",
+       "vertical total + arco + reto = " + fmtInt(v.vertical) + " + " + fmt(r.arco) + " + " + fmtInt(v.reto),
+       fmt(r.desenvolvido) + " mm"],
+      ["Peças por lado",
+       "teto(" + fmt(v.comprimento, v.comprimento%1?2:0) + " m × 1.000 ÷ " + fmtInt(v.larguraUtil) + " mm)",
+       fmtInt(r.pecasPorLado) + " peças"],
+      ["Quantidade total",
+       fmtInt(r.pecasPorLado) + " por lado × " + lados + (lados===1?" lado":" lados"),
+       fmtInt(r.qtd) + " peças"],
+      ["Área de chapa",
+       "desenvolvido × largura total × qtd = " + fmt(r.desenvolvido/1000,3) + " m × " +
+         fmt(v.larguraTotal/1000,2) + " m × " + fmtInt(r.qtd),
+       fmt(r.area) + " m²"],
+      ["Peso estimado",
+       "área × espessura × 7.850 = " + fmt(r.area) + " m² × " + fmt(v.espessura/1000,5) + " m × 7.850 kg/m³",
+       fmt(r.peso,1) + " kg"]
+    );
+    if (r.custo !== null)
+      steps.push(["Custo do aço",
+        "peso × preço = " + fmt(r.peso,1) + " kg × " + fmtMoney(v.preco) + "/kg",
+        fmtMoney(r.custo)]);
+
+    ultimoPassos = steps;
+    $("memory").innerHTML = steps.map(function(s,i){
+      return '<li><div><span class="step">'+(i+1)+' · '+s[0]+'</span><span class="formula mono">'+s[1]+'</span></div>'
+           + '<span class="res">'+s[2]+'</span></li>';
+    }).join("");
+
+    drawSVG(r);
+    if (r.meia) drawTruss(r);
+  }
+
+  function update(){
+    var v = readValues();
+    if (presetAtual === "meia" && !isNaN(v.alturaA) && !isNaN(v.alturaB) &&
+        !isNaN(v.distanciaC) && v.alturaB > v.alturaA && v.distanciaC > 0){
+      v.angulo = 90 - Math.atan((v.alturaB - v.alturaA) / v.distanciaC) * 180 / Math.PI;
+      FIELDS.angulo.el.value = fmt(v.angulo);
+    }
+    var errors = validate(v);
+    var hasError = Object.keys(errors).length > 0;
+
+    Object.keys(FIELDS).forEach(function(k){
+      var wrap = document.querySelector('[data-field="'+k+'"]');
+      if (!wrap) return;
+      var errEl = wrap.querySelector(".error");
+      if (errors[k]){ wrap.classList.add("invalid"); errEl.textContent = errors[k]; FIELDS[k].el.setAttribute("aria-invalid","true"); }
+      else { wrap.classList.remove("invalid"); errEl.textContent = ""; FIELDS[k].el.removeAttribute("aria-invalid"); }
+    });
+
+    var alert = $("alert");
+    if (hasError){
+      alert.textContent = "Confira os campos destacados em vermelho — o resultado abaixo é do último cálculo válido.";
+      alert.classList.add("show");
+      $("results").classList.add("results-invalid");
+    } else {
+      alert.classList.remove("show");
+      $("results").classList.remove("results-invalid");
+      ultimo = calculate(v);
+      render(ultimo);
+    }
+    ["btn-pdf","btn-copy","btn-csv"].forEach(function(id){ $(id).disabled = hasError || !ultimo; });
+  }
+
+  /* ---------------- presets e lados ---------------- */
+  function applyPadrao(){
+    $("padrao-tm1").setAttribute("aria-pressed", padraoCurva==="tm1" ? "true":"false");
+    $("padrao-tm2").setAttribute("aria-pressed", padraoCurva==="tm2" ? "true":"false");
+    $("padrao-custom").setAttribute("aria-pressed", padraoCurva==="custom" ? "true":"false");
+    if (padraoCurva !== "custom"){
+      var p = PRESETS[padraoCurva];
+      var aAtual = parseNum(FIELDS.alturaA.el.value);
+      if (isNaN(aAtual) || aAtual <= 0) aAtual = 720;
+      setNumInput("transpasse", p.transpasse);
+      setNumInput("vertical", aAtual + p.transpasse);
+      setInput("raio", p.raio);
+      setInput("reto", p.reto);
+      $("hint-padrao").textContent = p.nome + ": raio " + fmt(p.raio) + " mm · transpasse " +
+        fmtInt(p.transpasse) + " mm · vertical total " + fmtInt(aAtual + p.transpasse) +
+        " mm · reto " + fmtInt(p.reto) + " mm.";
+    } else {
+      $("hint-padrao").textContent = "Informe abaixo o raio do fabricante (e ajuste transpasse, vertical total e reto se precisar).";
+    }
+  }
+  function setPadrao(key){
+    padraoCurva = key;
+    applyPadrao();
+    update();
+    if (key === "custom"){ FIELDS.raio.el.focus(); FIELDS.raio.el.select(); }
+  }
+  $("padrao-tm1").addEventListener("click", function(){ setPadrao("tm1"); });
+  $("padrao-tm2").addEventListener("click", function(){ setPadrao("tm2"); });
+  $("padrao-custom").addEventListener("click", function(){ setPadrao("custom"); });
+
+  function setPreset(key){
+    if (key === "meia" && (presetAtual === "tm1" || presetAtual === "tm2"))
+      padraoCurva = presetAtual;
+    if (key === "meia" && presetAtual === "custom")
+      padraoCurva = "custom";
+    presetAtual = key;
+    $("preset-tm1").setAttribute("aria-pressed", key==="tm1" ? "true":"false");
+    $("preset-tm2").setAttribute("aria-pressed", key==="tm2" ? "true":"false");
+    $("preset-meia").setAttribute("aria-pressed", key==="meia" ? "true":"false");
+    $("preset-custom").setAttribute("aria-pressed", key==="custom" ? "true":"false");
+    var meia = key === "meia";
+    $("fieldset-meia").hidden = !meia;
+    $("fig-tesoura").hidden = !meia;
+    $("meia-destaque").hidden = !meia;
+    FIELDS.angulo.el.disabled = meia;
+    $("label-angulo").textContent = meia ? "Ângulo da curva (calculado)" : "Ângulo da curva";
+    if (meia){
+      applyPadrao();
+    } else if (key !== "custom"){
+      var p = PRESETS[key];
+      var aRef = parseNum(FIELDS.alturaA.el.value);
+      if (isNaN(aRef) || aRef <= 0) aRef = 720;
+      setInput("vertical", p.vertical);
+      setNumInput("transpasse", p.vertical - aRef);
+      setInput("raio", p.raio);
+      setInput("angulo", p.angulo, 0);
+      setInput("reto", p.reto);
+    }
+    update();
+  }
+  $("preset-tm1").addEventListener("click", function(){ setPreset("tm1"); });
+  $("preset-tm2").addEventListener("click", function(){ setPreset("tm2"); });
+  $("preset-meia").addEventListener("click", function(){
+    setPreset("meia");
+    FIELDS.alturaA.el.focus();
+    FIELDS.alturaA.el.select();
+  });
+  $("preset-custom").addEventListener("click", function(){
+    setPreset("custom");
+    FIELDS.vertical.el.focus();
+    FIELDS.vertical.el.select();
+  });
+
+  function setLados(n){
+    lados = n;
+    $("lados-1").setAttribute("aria-pressed", n===1 ? "true":"false");
+    $("lados-2").setAttribute("aria-pressed", n===2 ? "true":"false");
+    update();
+  }
+  $("lados-1").addEventListener("click", function(){ setLados(1); });
+  $("lados-2").addEventListener("click", function(){ setLados(2); });
+
+  Object.keys(FIELDS).forEach(function(k){
+    FIELDS[k].el.addEventListener("input", function(){
+      // transpasse abaixo da tesoura <-> trecho vertical total (= A + transpasse)
+      var vA = parseNum(FIELDS.alturaA.el.value);
+      var vT = parseNum(FIELDS.transpasse.el.value);
+      var vV = parseNum(FIELDS.vertical.el.value);
+      if (presetAtual === "meia"){
+        if ((k === "transpasse" || k === "alturaA") && isFinite(vA) && isFinite(vT))
+          setNumInput("vertical", vA + vT);
+        else if (k === "vertical" && isFinite(vA) && isFinite(vV))
+          setNumInput("transpasse", vV - vA);
+        if (((GEOMETRY.indexOf(k) > -1 && k !== "angulo") || k === "transpasse") && padraoCurva !== "custom"){
+          // mexeu no raio/vertical/reto/transpasse: padrão vira personalizado, segue na meia tesoura
+          padraoCurva = "custom"; applyPadrao();
+        }
+      } else {
+        if (k === "vertical" && isFinite(vA) && isFinite(vV))
+          setNumInput("transpasse", vV - vA);
+        if (GEOMETRY.indexOf(k) > -1 && presetAtual !== "custom"){
+          // editou a geometria: vira personalizado, sem mexer nos valores
+          presetAtual = "custom";
+          $("preset-tm1").setAttribute("aria-pressed","false");
+          $("preset-tm2").setAttribute("aria-pressed","false");
+          $("preset-meia").setAttribute("aria-pressed","false");
+          $("preset-custom").setAttribute("aria-pressed","true");
+        }
+      }
+      update();
+    });
+  });
+  $("form").addEventListener("submit", function(e){ e.preventDefault(); });
+
+  /* ---------------- ações ---------------- */
+  var toastTimer = null;
+  function toast(msg){
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 3400);
+  }
+
+  function summaryText(r){
+    var v=r.v, lines=[
+      "TELHA MULTIDOBRA — " + modelName().toUpperCase()];
+    if (r.meia){
+      lines.push(
+        "Meia tesoura: A (beiral) " + fmtInt(v.alturaA) + " mm · B (cumeeira) " + fmtInt(v.alturaB) +
+          " mm · C (horizontal) " + fmtInt(v.distanciaC) + " mm",
+        "Diferença de altura (B − A): " + fmtInt(r.meia.diff) + " mm",
+        "Inclinação da cobertura: " + fmt(r.meia.slopeDeg) + "° (" + fmt(r.meia.slopePct) + "%)",
+        "ÂNGULO DA CURVA P/ FABRICAÇÃO: " + fmt(r.meia.curveDeg) + "°",
+        "Comprimento inclinado da meia tesoura: " + fmt(r.meia.inclined) + " mm",
+        "Padrão da curva: " + padraoNome()
+      );
+    }
+    if (!r.meia)
+      lines.push("A · Altura da tesoura no beiral (referência): " + fmtInt(v.alturaA) + " mm");
+    lines.push(
+      "Transpasse abaixo da tesoura: " + fmt(r.transpasse, r.transpasse % 1 ? 2 : 0) +
+        " mm (da face inferior da tesoura até a ponta da telha)",
+      "Trecho vertical total: " + fmtInt(v.vertical) + " mm (= A " + fmtInt(v.alturaA) +
+        " + transpasse " + fmt(r.transpasse, r.transpasse % 1 ? 2 : 0) + ")",
+      "Raio da curva: " + fmt(v.raio) + " mm · Ângulo: " + fmt(v.angulo, r.meia?2:(v.angulo%1?1:0)) + "° · Arco: " + fmt(r.arco) + " mm",
+      "Trecho reto: " + fmtInt(v.reto) + " mm (inclinação de " + fmt(r.inclinacao, r.meia?2:(r.inclinacao%1?1:0)) + "°)",
+      "Comprimento desenvolvido: " + fmt(r.desenvolvido) + " mm (" + fmt(r.desenvolvido/1000,3) + " m)",
+      "Largura útil: " + fmtInt(v.larguraUtil) + " mm · Largura total da chapa: " + fmtInt(v.larguraTotal) + " mm",
+      "Galpão: " + fmt(v.comprimento, v.comprimento%1?2:0) + " m · " + lados + (lados===1?" lado":" lados"),
+      "Peças por lado: " + fmtInt(r.pecasPorLado) + " · Quantidade total: " + fmtInt(r.qtd) + " peças",
+      "Área por peça: " + fmt(r.areaPeca,3) + " m² · Área total: " + fmt(r.area) + " m²",
+      "Espessura: " + fmt(v.espessura) + " mm · Peso estimado: " + fmt(r.peso,1) + " kg (" + fmt(r.pesoPeca,2) + " kg/peça)"
+    );
+    if (r.custo !== null)
+      lines.push("Preço do aço: " + fmtMoney(v.preco) + "/kg · Custo estimado: " + fmtMoney(r.custo));
+    lines.push("Conferir largura, raio mínimo e tolerâncias com o fabricante. Não substitui projeto estrutural nem conferência em obra.");
+    return lines.join("\n");
+  }
+
+  $("btn-copy").addEventListener("click", function(){
+    if (!ultimo) return;
+    var text = summaryText(ultimo);
+    function done(){ toast("Resumo copiado. É só colar onde precisar."); }
+    function fallback(){
+      var ta=document.createElement("textarea");
+      ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); done(); }
+      catch(e){ toast("Não consegui copiar automaticamente neste aparelho."); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  });
+
+  $("btn-csv").addEventListener("click", function(){
+    if (!ultimo) return;
+    var r=ultimo, v=r.v;
+    var rows=[
+      ["Item","Valor","Unidade"],
+      ["Modelo", modelName(), ""]];
+    if (r.meia){
+      rows.push(
+        ["A · Altura no beiral", fmt(v.alturaA), "mm"],
+        ["B · Altura na cumeeira", fmt(v.alturaB), "mm"],
+        ["C · Distância horizontal", fmt(v.distanciaC), "mm"],
+        ["Diferença de altura (B-A)", fmt(r.meia.diff), "mm"],
+        ["Inclinação da cobertura", fmt(r.meia.slopeDeg), "graus"],
+        ["Inclinação da cobertura", fmt(r.meia.slopePct), "%"],
+        ["Ângulo da curva p/ fabricação", fmt(r.meia.curveDeg), "graus"],
+        ["Comprimento inclinado da meia tesoura", fmt(r.meia.inclined), "mm"],
+        ["Padrão da curva", padraoNome(), ""]
+      );
+    }
+    if (!r.meia)
+      rows.push(["A · Altura da tesoura no beiral (referência)", fmt(v.alturaA), "mm"]);
+    rows.push(
+      ["Transpasse abaixo da tesoura", fmt(r.transpasse), "mm"],
+      ["Trecho vertical total", fmt(v.vertical), "mm"],
+      ["Raio da curva", fmt(v.raio), "mm"],
+      ["Ângulo da curva", fmt(v.angulo, r.meia?2:(v.angulo%1?1:0)), "graus"],
+      ["Arco da curva", fmt(r.arco), "mm"],
+      ["Trecho reto", fmt(v.reto), "mm"],
+      ["Comprimento desenvolvido", fmt(r.desenvolvido), "mm"],
+      ["Largura útil da telha", fmt(v.larguraUtil), "mm"],
+      ["Largura total da chapa", fmt(v.larguraTotal), "mm"],
+      ["Comprimento do galpão", fmt(v.comprimento), "m"],
+      ["Lados com esta peça", lados, ""],
+      ["Peças por lado", r.pecasPorLado, "peças"],
+      ["Quantidade total", r.qtd, "peças"],
+      ["Área por peça", fmt(r.areaPeca,3), "m²"],
+      ["Área total de chapa", fmt(r.area), "m²"],
+      ["Espessura da chapa", fmt(v.espessura), "mm"],
+      ["Peso por peça", fmt(r.pesoPeca), "kg"],
+      ["Peso total estimado", fmt(r.peso,1), "kg"]
+    );
+    if (r.custo !== null){
+      rows.push(["Preço do aço", fmt(v.preco), "R$/kg"]);
+      rows.push(["Custo estimado do aço", fmt(r.custo), "R$"]);
+    }
+    var csv = "﻿" + rows.map(function(row){
+      return row.map(function(cell){
+        var s=String(cell);
+        return /[;"\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+      }).join(";");
+    }).join("\r\n");
+    var blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "telha-multidobra-" + fileSlug() + ".csv";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+    toast("Lista CSV baixada.");
+  });
+
+  /* ---------------- exportar PDF (arquivo .pdf gerado aqui, sem impressão) ---------------- */
+  function pdfSafe(s){
+    return String(s)
+      .replace(/−/g, "-").replace(/–/g, "\x96").replace(/—/g, "\x97")
+      .replace(/√/g, "raiz ").replace(/π/g, "pi").replace(/·/g, "\x95")
+      .replace(/[^\x00-\xFF]/g, "?")
+      .replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  }
+
+  function buildPdf(r){
+    var v = r.v;
+    var PW = 595.28, PH = 841.89, M = 42;
+    var AZUL = "0.016 0.196 0.353", LARANJA = "0.882 0.380 0.094",
+        AMARELO = "1 0.800 0.004", INK = "0.071 0.161 0.243",
+        MUTED = "0.337 0.439 0.541", LINHA = "0.796 0.851 0.902",
+        FUNDO = "0.949 0.965 0.980", VERDE = "0.055 0.478 0.302",
+        BRANCO = "1 1 1", CLARO = "0.812 0.882 0.941";
+    var pages = [], cur = null;
+    function newPage(){ cur = []; pages.push(cur); }
+    function Y(y){ return (PH - y).toFixed(2); }
+    function rect(x, y, w, h, fill, stroke, lw){
+      cur.push((fill ? fill + " rg " : "") + (stroke ? stroke + " RG " + (lw || 1) + " w " : "") +
+        x.toFixed(1) + " " + Y(y + h) + " " + w.toFixed(1) + " " + h.toFixed(1) + " re " +
+        (fill && stroke ? "B" : fill ? "f" : "S"));
+    }
+    function line(x1, y1, x2, y2, color, width, dash){
+      cur.push(color + " RG " + (width || 1) + " w " + (dash ? "[" + dash + "] 0 d " : "[] 0 d ") +
+        x1.toFixed(1) + " " + Y(y1) + " m " + x2.toFixed(1) + " " + Y(y2) + " l S [] 0 d");
+    }
+    function poly(pts, color, width){
+      var d = pts.map(function(pt, i){
+        return pt[0].toFixed(1) + " " + Y(pt[1]) + (i === 0 ? " m" : " l");
+      }).join(" ");
+      cur.push(color + " RG " + (width || 1) + " w 1 J 1 j [] 0 d " + d + " S");
+    }
+    function text(x, y, str, size, bold, color, align){
+      var w = String(str).length * size * (bold ? 0.58 : 0.55);
+      if (align === "center") x -= w / 2;
+      if (align === "right") x -= w;
+      cur.push("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf " + color + " rg " +
+        x.toFixed(1) + " " + Y(y) + " Td (" + pdfSafe(str) + ") Tj ET");
+    }
+    function wrap(str, maxChars){
+      var words = String(str).split(" "), lines = [], lineTxt = "";
+      words.forEach(function(word){
+        if ((lineTxt + " " + word).trim().length > maxChars && lineTxt){
+          lines.push(lineTxt); lineTxt = word;
+        } else lineTxt = (lineTxt + " " + word).trim();
+      });
+      if (lineTxt) lines.push(lineTxt);
+      return lines;
+    }
+    var hoje = new Date().toLocaleDateString("pt-BR");
+    function miniHeader(){
+      rect(0, 0, PW, 46, AZUL);
+      text(M, 29, "Loogipro — Calculadora de telha multidobra", 11.5, true, BRANCO);
+      text(PW - M, 29, hoje, 9.5, false, CLARO, "right");
+    }
+    var y = 0;
+    function ensureSpace(h){
+      if (y + h > PH - 54){ newPage(); miniHeader(); y = 72; }
+    }
+
+    /* ----- página 1: cabeçalho, destaques e desenho ----- */
+    newPage();
+    rect(0, 0, PW, 74, AZUL);
+    [AMARELO, LARANJA, CLARO].forEach(function(c, i){
+      var cx = M + i * 22;
+      poly([[cx, 20], [cx + 16, 27], [cx, 34]], c, 3.4);
+    });
+    text(M + 72, 33, "Loogipro", 19, true, BRANCO);
+    text(M + 72, 55, "Calculadora de telha multidobra", 11.5, false, CLARO);
+    text(PW - M, 33, hoje, 10, false, CLARO, "right");
+    text(PW - M, 55, "Folha de cálculo", 10, false, CLARO, "right");
+
+    y = 100;
+    text(M, y, "Modelo: " + modelName(), 13, true, INK);
+
+    var boxes = [];
+    if (r.meia) boxes.push(["ÂNGULO DA CURVA P/ FABRICAÇÃO", fmt(r.meia.curveDeg) + "°", AZUL, BRANCO, AMARELO]);
+    boxes.push(["COMPRIMENTO DESENVOLVIDO", fmt(r.desenvolvido) + " mm", AZUL, BRANCO, AMARELO]);
+    boxes.push(["TRANSPASSE ABAIXO DA TESOURA",
+      fmt(r.transpasse, r.transpasse % 1 ? 2 : 0) + " mm", BRANCO, LARANJA, LARANJA]);
+    var gap = 12, bwBox = (PW - 2 * M - gap * (boxes.length - 1)) / boxes.length;
+    boxes.forEach(function(b, i){
+      var x = M + i * (bwBox + gap);
+      rect(x, 112, bwBox, 58, b[2], b[2] === BRANCO ? LARANJA : null, 1.6);
+      text(x + 13, 132, b[0], 7.6, true, b[4]);
+      text(x + 13, 158, b[1], 19, true, b[3]);
+    });
+    text(M, 188, "Transpasse = distância vertical da face inferior (banzo inferior) da tesoura até a ponta inferior da telha.",
+      8.8, false, MUTED);
+
+    /* desenho esquemático */
+    var dTop = 198, dH = 226;
+    rect(M, dTop, PW - 2 * M, dH, "0.969 0.980 0.988", LINHA, 1);
+    text(M + 14, dTop + 20, "Desenho esquemático — peça", 10.5, true, AZUL);
+    if (r.meia) text(360, dTop + 20, "Meia tesoura", 10.5, true, AZUL);
+
+    var th = r.rad;
+    var profBw = Math.max(v.raio * (1 - Math.cos(th)) + v.reto * Math.sin(th), 1);
+    var profBh = Math.max(v.vertical + v.raio * Math.sin(th) + v.reto * Math.cos(th), 1);
+    var sc = Math.min(140 / profBw, 164 / profBh);
+    var ox = r.meia ? 168 : 196, oy = dTop + dH - 26;
+    function PP(px, py){ return [ox + px * sc, oy - py * sc]; }
+    var pts = [PP(0, 0), PP(0, v.vertical)], i, sAng;
+    for (i = 1; i <= 36; i++){
+      sAng = th * i / 36;
+      pts.push(PP(v.raio * (1 - Math.cos(sAng)), v.vertical + v.raio * Math.sin(sAng)));
+    }
+    var endPt = PP(v.raio * (1 - Math.cos(th)) + v.reto * Math.sin(th),
+                   v.vertical + v.raio * Math.sin(th) + v.reto * Math.cos(th));
+    pts.push(endPt);
+    if (!isNaN(r.transpasse) && r.transpasse > 0 && r.transpasse < v.vertical){
+      var banzoY = oy - r.transpasse * sc;
+      line(ox - 58, banzoY, ox + 104, banzoY, AZUL, 1.1, "5 4");
+      poly(pts, AMARELO, 7);
+      poly(pts, AZUL, 3.4);
+      line(ox, banzoY, ox, oy, LARANJA, 3.4);
+      // cota do transpasse (esquerda)
+      line(ox - 34, banzoY, ox - 34, oy, LARANJA, 1.3);
+      line(ox - 40, banzoY, ox - 28, banzoY, LARANJA, 1.3);
+      line(ox - 40, oy, ox - 28, oy, LARANJA, 1.3);
+      var midT = (banzoY + oy) / 2;
+      text(M + 10, midT - 16, "transpasse", 8.6, true, LARANJA);
+      text(M + 10, midT - 4, "abaixo da", 8.6, true, LARANJA);
+      text(M + 10, midT + 8, "tesoura", 8.6, true, LARANJA);
+      text(M + 10, midT + 24, fmt(r.transpasse, r.transpasse % 1 ? 2 : 0) + " mm", 10, true, LARANJA);
+      var topVertY = oy - v.vertical * sc;
+      text(M + 10, (topVertY + banzoY) / 2, "A = " + fmtInt(v.alturaA) + " mm", 9, true, AZUL);
+      text(ox + 110, banzoY - 5, "banzo inferior", 8.2, false, MUTED);
+    } else {
+      poly(pts, AMARELO, 7);
+      poly(pts, AZUL, 3.4);
+    }
+    if (v.reto > 0)
+      text(endPt[0] + 8, endPt[1] + 3, "reto " + fmtInt(v.reto) + " mm", 8.8, true, LARANJA);
+
+    if (r.meia){
+      var xL = 372, xR = 522, yBase = dTop + 150;
+      var scY = 84 / Math.max(v.alturaB, 1);
+      var yA = yBase - v.alturaA * scY, yB = yBase - v.alturaB * scY;
+      function topY(x){ return yA + (yB - yA) * (x - xL) / (xR - xL); }
+      var panels = 4, x0, x1;
+      for (i = 0; i < panels; i++){
+        x0 = xL + (xR - xL) * i / panels; x1 = xL + (xR - xL) * (i + 1) / panels;
+        line(x0, yBase, x1, topY(x1), MUTED, 1.4);
+        if (i > 0) line(x0, yBase, x0, topY(x0), MUTED, 1.4);
+      }
+      line(xL, yBase, xR, yBase, AZUL, 2.6);
+      line(xL, yA, xR, yB, AZUL, 2.6);
+      line(xL, yBase, xL, yA, AZUL, 2.6);
+      line(xR, yBase, xR, yB, AZUL, 2.6);
+      var tileX = xL - 13, tileBottom = yBase + 50;
+      poly([[tileX, tileBottom], [tileX, yA + 8], [xL + 10, yA - 7],
+            [xL + 56, topY(xL + 56) - 7]], VERDE, 3.6);
+      line(tileX, yBase, tileX, tileBottom, LARANJA, 3.6);
+      line(tileX - 12, yBase, tileX - 12, tileBottom, LARANJA, 1.2);
+      text(xL - 34, (yA + yBase) / 2, "A", 9.5, true, LARANJA, "right");
+      text(xR + 8, (yB + yBase) / 2, "B", 9.5, true, LARANJA);
+      text(tileX - 16, tileBottom + 16,
+        "transpasse " + fmt(r.transpasse, r.transpasse % 1 ? 2 : 0) + " mm", 9, true, LARANJA);
+      line(xL, yBase + 68, xR, yBase + 68, LARANJA, 1.2);
+      text((xL + xR) / 2, yBase + 82, "C = " + fmtInt(v.distanciaC) + " mm", 9, true, LARANJA, "center");
+    } else {
+      var ann = [
+        ["Raio da curva", fmt(v.raio) + " mm"],
+        ["Ângulo da curva", fmt(v.angulo, v.angulo % 1 ? 1 : 0) + "°"],
+        ["Arco da curva", fmt(r.arco) + " mm"],
+        ["Trecho reto", fmtInt(v.reto) + " mm"],
+        ["Inclinação do reto", fmt(r.inclinacao, r.inclinacao % 1 ? 1 : 0) + "°"],
+        ["Trecho vertical total", fmtInt(v.vertical) + " mm"],
+        ["A (referência)", fmtInt(v.alturaA) + " mm"],
+        ["Transpasse abaixo", fmt(r.transpasse, r.transpasse % 1 ? 2 : 0) + " mm"]
+      ];
+      ann.forEach(function(a, idx){
+        var ay = dTop + 52 + idx * 21;
+        text(352, ay, a[0], 9.3, false, MUTED);
+        text(PW - M - 14, ay, a[1], 9.3, true, INK, "right");
+      });
+    }
+    y = dTop + dH + 20;
+    wrap("Vertical total " + fmtInt(v.vertical) + " mm = A " + fmtInt(v.alturaA) +
+      " + transpasse " + fmt(r.transpasse, r.transpasse % 1 ? 2 : 0) +
+      " mm · R " + fmt(v.raio) + " mm · arco " + fmt(r.arco) + " mm · reto " + fmtInt(v.reto) +
+      " mm · desenvolvido " + fmt(r.desenvolvido) + " mm. Desenho esquemático, sem escala.", 104)
+      .forEach(function(ln){ text(M, y, ln, 8.8, false, MUTED); y += 12.5; });
+
+    /* ----- tabela de resultados ----- */
+    var rows = [["Modelo", modelName()]];
+    if (r.meia){
+      rows.push(
+        ["A · Altura no beiral", fmtInt(v.alturaA) + " mm"],
+        ["B · Altura na cumeeira", fmtInt(v.alturaB) + " mm"],
+        ["C · Distância horizontal até a cumeeira", fmtInt(v.distanciaC) + " mm"],
+        ["Diferença de altura (B - A)", fmtInt(r.meia.diff) + " mm"],
+        ["Inclinação da cobertura", fmt(r.meia.slopeDeg) + "° (" + fmt(r.meia.slopePct) + "%)"],
+        ["Ângulo da curva p/ fabricação", fmt(r.meia.curveDeg) + "°"],
+        ["Comprimento inclinado da meia tesoura", fmt(r.meia.inclined) + " mm"],
+        ["Padrão da curva", padraoNome()]
+      );
+    } else {
+      rows.push(["A · Altura da tesoura no beiral (referência)", fmtInt(v.alturaA) + " mm"]);
+    }
+    rows.push(
+      ["Transpasse abaixo da tesoura", fmt(r.transpasse, r.transpasse % 1 ? 2 : 0) + " mm"],
+      ["Trecho vertical total", fmtInt(v.vertical) + " mm"],
+      ["Raio da curva", fmt(v.raio) + " mm"],
+      ["Ângulo da curva", fmt(v.angulo, r.meia ? 2 : (v.angulo % 1 ? 1 : 0)) + "°"],
+      ["Inclinação do trecho reto", fmt(r.inclinacao, r.meia ? 2 : (r.inclinacao % 1 ? 1 : 0)) + "°"],
+      ["Arco da curva", fmt(r.arco) + " mm"],
+      ["Trecho reto", fmtInt(v.reto) + " mm"],
+      ["Comprimento desenvolvido", fmt(r.desenvolvido) + " mm (" + fmt(r.desenvolvido / 1000, 3) + " m)"],
+      ["Largura útil da telha", fmtInt(v.larguraUtil) + " mm"],
+      ["Largura total da chapa", fmtInt(v.larguraTotal) + " mm"],
+      ["Comprimento do galpão", fmt(v.comprimento, v.comprimento % 1 ? 2 : 0) + " m · " +
+        lados + (lados === 1 ? " lado" : " lados")],
+      ["Peças por lado", fmtInt(r.pecasPorLado)],
+      ["Quantidade total", fmtInt(r.qtd) + " peças"],
+      ["Área por peça", fmt(r.areaPeca, 3) + " m²"],
+      ["Área total de chapa", fmt(r.area) + " m²"],
+      ["Espessura da chapa", fmt(v.espessura) + " mm"],
+      ["Peso por peça", fmt(r.pesoPeca) + " kg"],
+      ["Peso total estimado", fmt(r.peso, 1) + " kg"]
+    );
+    if (r.custo !== null){
+      rows.push(["Preço do aço", fmtMoney(v.preco) + "/kg"]);
+      rows.push(["Custo estimado do aço", fmtMoney(r.custo)]);
+    }
+    y += 8;
+    rows.forEach(function(row, idx){
+      ensureSpace(18);
+      if (idx % 2 === 0) rect(M, y - 12.5, PW - 2 * M, 17.5, FUNDO);
+      var destaque = row[0].indexOf("Transpasse") === 0;
+      text(M + 10, y, row[0], 9.3, destaque, destaque ? LARANJA : MUTED);
+      text(PW - M - 10, y, row[1], 9.3, true, destaque ? LARANJA : INK, "right");
+      y += 17.5;
+    });
+
+    /* ----- memória de cálculo ----- */
+    y += 16; ensureSpace(30);
+    text(M, y, "Memória de cálculo", 13, true, AZUL); y += 10;
+    ultimoPassos.forEach(function(step, idx){
+      var formulaLines = wrap(step[1], 96);
+      ensureSpace(24 + formulaLines.length * 12);
+      y += 15;
+      text(M, y, (idx + 1) + ". " + step[0], 9.8, true, INK);
+      text(PW - M, y, step[2], 9.8, true, AZUL, "right");
+      formulaLines.forEach(function(ln){
+        y += 12.5;
+        text(M + 16, y, ln, 8.8, false, MUTED);
+      });
+      y += 7;
+      line(M, y, PW - M, y, LINHA, 0.7);
+    });
+
+    /* ----- aviso ----- */
+    var aviso = wrap("Antes de fabricar, confira a largura útil e total, o raio mínimo de dobra e as " +
+      "tolerâncias com o fabricante/fornecedor da chapa, e as medidas reais em obra. Esta folha é um " +
+      "auxílio de cálculo e não substitui o projeto estrutural nem a conferência em obra. Peso estimado " +
+      "com massa específica do aço de 7.850 kg/m³, sem perdas de corte.", 100);
+    ensureSpace(aviso.length * 13 + 34);
+    y += 16;
+    rect(M, y, PW - 2 * M, aviso.length * 13 + 22, "1 0.973 0.859", AMARELO, 1.2);
+    aviso.forEach(function(ln, idx){
+      text(M + 14, y + 20 + idx * 13, ln, 9, false, INK);
+    });
+
+    /* ----- rodapés e montagem do arquivo ----- */
+    pages.forEach(function(cmds, idx){
+      cmds.push("BT /F1 8.5 Tf " + MUTED + " rg " + M + " 34 Td (" +
+        pdfSafe("Loogipro · Calculadora de telha multidobra · " + modelName()) + ") Tj ET");
+      var pg = "Página " + (idx + 1) + " de " + pages.length;
+      cmds.push("BT /F1 8.5 Tf " + MUTED + " rg " +
+        (PW - M - pg.length * 8.5 * 0.55).toFixed(1) + " 34 Td (" + pdfSafe(pg) + ") Tj ET");
+    });
+
+    var objects = [];
+    objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+    objects[2] = "<< /Type /Pages /Kids [" +
+      pages.map(function(_, i){ return (5 + i * 2) + " 0 R"; }).join(" ") +
+      "] /Count " + pages.length + " >>";
+    objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+    objects[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+    pages.forEach(function(cmds, i){
+      var content = cmds.join("\n");
+      objects[5 + i * 2] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + PW + " " + PH +
+        "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + i * 2) + " 0 R >>";
+      objects[6 + i * 2] = "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream";
+    });
+    var out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n", offsets = [], n = objects.length - 1, i;
+    for (i = 1; i <= n; i++){
+      offsets[i] = out.length;
+      out += i + " 0 obj\n" + objects[i] + "\nendobj\n";
+    }
+    var xrefPos = out.length;
+    out += "xref\n0 " + (n + 1) + "\n0000000000 65535 f \n";
+    for (i = 1; i <= n; i++)
+      out += ("0000000000" + offsets[i]).slice(-10) + " 00000 n \n";
+    out += "trailer\n<< /Size " + (n + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefPos + "\n%%EOF";
+    var bytes = new Uint8Array(out.length);
+    for (i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xFF;
+    return new Blob([bytes], { type: "application/pdf" });
+  }
+
+  $("btn-pdf").addEventListener("click", function(){
+    if (!ultimo) return;
+    try {
+      var blob = buildPdf(ultimo);
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "calculadora-telha-multidobra.pdf";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+      toast("PDF baixado: calculadora-telha-multidobra.pdf");
+    } catch (e) {
+      toast("Não consegui gerar o PDF neste aparelho. Tente de novo.");
+    }
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>
